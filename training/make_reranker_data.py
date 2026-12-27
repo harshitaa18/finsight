@@ -36,9 +36,19 @@ TEMPLATES = [
     "What was {c}'s {l} in FY{y}?",
     "How much was {l} for {c} in fiscal {y}?",
     "{c} {l} {y}",
-    "According to the {y} filing, what is {c}'s {l}?",
+    "What did {c} report as {l} for {y}?",
     "Report the {l} of {c} for fiscal year {y}.",
 ]
+
+
+BAD_LABEL = re.compile(r"^\(|in (millions|thousands|billions)|except per share|^total$|^year", re.I)
+
+
+def is_line_item(label: str) -> bool:
+    """Keep real line items ("Purchases of property, plant and equipment"), drop fragments
+    like "(in millions)", "diluted", "2019" that make nonsense queries."""
+    words = re.findall(r"[A-Za-z]{2,}", label)
+    return 2 <= len(words) <= 14 and len(label) <= 90 and not BAD_LABEL.search(label) and not YEAR.match(label)
 
 
 def table_queries(chunk, rng, max_per_table=3):
@@ -50,7 +60,7 @@ def table_queries(chunk, rng, max_per_table=3):
     qs = []
     for cells in lines:
         label, vals = cells[0].strip(), [c.strip() for c in cells[1:] if NUM.match(c.strip())]
-        if 3 <= len(label) <= 80 and re.search(r"[a-zA-Z]{3}", label) and len(vals) >= 2 and not YEAR.match(label):
+        if is_line_item(label) and len(vals) >= 2:
             y = rng.choice(years[: len(vals)])
             label = re.sub(r"\s+", " ", label).rstrip(":").lower()
             qs.append(rng.choice(TEMPLATES).format(c=chunk.company, l=label, y=y))
