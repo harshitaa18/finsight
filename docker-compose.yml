@@ -23,7 +23,7 @@ services:
     environment:
       DATABASE_URL: postgresql://finsight:finsight@db:5432/finsight
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      FINSIGHT_RETRIEVER: ${FINSIGHT_RETRIEVER:-hybrid+filters}
+      FINSIGHT_RETRIEVER: ${FINSIGHT_RETRIEVER:-vector+filters+rerank}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}

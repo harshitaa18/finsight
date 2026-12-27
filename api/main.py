@@ -29,7 +29,7 @@ from finsight.agent import NOT_FOUND, FinSightAgent
 from finsight.config import settings
 from finsight.retrieval import Retriever, RetrieverConfig
 
-RETRIEVER_SPEC = "hybrid+filters"  # overridden by FINSIGHT_RETRIEVER env (e.g. add +rerank=models/finsight-reranker)
+RETRIEVER_SPEC = "vector+filters+rerank"  # overridden by FINSIGHT_RETRIEVER env (e.g. add +rerank=models/finsight-reranker)
 
 REQS = Histogram("finsight_request_seconds", "HTTP request latency", ["path", "status"])
 ASK = Histogram("finsight_ask_seconds", "End-to-end answer latency", ["mode"], buckets=(1, 2, 5, 10, 20, 40, 80))
