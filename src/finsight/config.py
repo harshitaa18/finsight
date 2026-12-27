@@ -1,0 +1,27 @@
+"""Central settings, read from environment variables or a .env file."""
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
+
+    database_url: str = "postgresql://finsight:finsight@localhost:5432/finsight"
+    gemini_api_key: str = "unset"  # the cloud dev proxy injects the real key; locally set it in .env
+    embed_model: str = "BAAI/bge-small-en-v1.5"
+    llm_model: str = "gemini-2.5-flash"
+    judge_model: str = "gemini-2.5-flash"
+
+    data_dir: Path = ROOT / "data"
+    fb_dir: Path = ROOT / "data" / "raw" / "financebench"
+
+    # chunking (in words; ~1.3 tokens/word for English financial text)
+    chunk_words: int = 250
+    chunk_overlap_words: int = 50
+    top_k: int = 5
+
+
+settings = Settings()
