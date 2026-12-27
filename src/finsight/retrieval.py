@@ -95,8 +95,10 @@ def rrf(rank_lists: list[list[dict]], k: int = RRF_K) -> list[dict]:
 
 
 class Retriever:
-    def __init__(self, conn, cfg: RetrieverConfig, corpus: Corpus | None = None):
+    def __init__(self, conn, cfg: RetrieverConfig, corpus: Corpus | None = None, conn_factory=None):
+        """conn_factory: returns a per-thread connection when the retriever is used from threads."""
         self.conn, self.cfg = conn, cfg
+        self.conn_factory = conn_factory or (lambda: conn)
         needs_corpus = cfg.mode != "vector" or cfg.filters
         self.corpus = corpus or (Corpus(conn) if needs_corpus else None)
 
@@ -108,7 +110,7 @@ class Retriever:
         pool = max(POOL, k, cfg.rerank_pool if cfg.reranker else 0)
         lists = []
         if cfg.mode in ("vector", "hybrid"):
-            lists.append(db.vector_search(self.conn, embed_query(question), pool, allowed_ids=allowed))
+            lists.append(db.vector_search(self.conn_factory(), embed_query(question), pool, allowed_ids=allowed))
         if cfg.mode in ("bm25", "hybrid"):
             lists.append(self.corpus.bm25_search(keyword_query(question), pool, mask))
         cands = lists[0] if len(lists) == 1 else rrf(lists)

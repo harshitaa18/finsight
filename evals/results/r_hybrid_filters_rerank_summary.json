@@ -1,0 +1,21 @@
+{
+  "run": "r_hybrid_filters_rerank",
+  "system": "rag",
+  "retriever": "hybrid+filters+rerank",
+  "n": 150,
+  "page_hit@1": 0.1867,
+  "page_recall@1": 0.1733,
+  "doc_hit@1": 0.8533,
+  "page_hit@3": 0.3533,
+  "page_recall@3": 0.33,
+  "doc_hit@3": 0.9467,
+  "page_hit@5": 0.4533,
+  "page_recall@5": 0.4167,
+  "doc_hit@5": 0.9667,
+  "page_hit@10": 0.5867,
+  "page_recall@10": 0.5333,
+  "doc_hit@10": 0.9867,
+  "mrr": 0.3021,
+  "parsed_company_ok": 0.98,
+  "retrieval_p50_s": 1.16
+}

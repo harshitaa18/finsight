@@ -1,0 +1,21 @@
+{
+  "run": "r_vector_filters_rerank_ft",
+  "system": "rag",
+  "retriever": "vector+filters+rerank=models/finsight-reranker",
+  "n": 150,
+  "page_hit@1": 0.0733,
+  "page_recall@1": 0.06,
+  "doc_hit@1": 0.8133,
+  "page_hit@3": 0.2,
+  "page_recall@3": 0.1667,
+  "doc_hit@3": 0.9133,
+  "page_hit@5": 0.3333,
+  "page_recall@5": 0.2933,
+  "doc_hit@5": 0.9533,
+  "page_hit@10": 0.56,
+  "page_recall@10": 0.5122,
+  "doc_hit@10": 0.98,
+  "mrr": 0.1883,
+  "parsed_company_ok": 0.98,
+  "retrieval_p50_s": 1.22
+}

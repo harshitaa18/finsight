@@ -1,0 +1,45 @@
+{
+  "run": "e2e_baseline_rag",
+  "system": "rag",
+  "retriever": "vector",
+  "n": 12,
+  "page_hit@1": 0.0,
+  "page_recall@1": 0.0,
+  "doc_hit@1": 0.75,
+  "page_hit@3": 0.0833,
+  "page_recall@3": 0.0833,
+  "doc_hit@3": 0.9167,
+  "page_hit@5": 0.0833,
+  "page_recall@5": 0.0833,
+  "doc_hit@5": 0.9167,
+  "page_hit@10": 0.25,
+  "page_recall@10": 0.1667,
+  "doc_hit@10": 0.9167,
+  "mrr": 0.0639,
+  "parsed_company_ok": 1.0,
+  "retrieval_p50_s": 0.434,
+  "errors": 0,
+  "accuracy": 0.1667,
+  "hallucination_rate": 0.0,
+  "refusal_rate": 0.8333,
+  "cited_gold_page": 0.0833,
+  "latency_p50_s": 2.0,
+  "latency_p95_s": 4.66,
+  "avg_input_tokens": 2104,
+  "avg_output_tokens": 30,
+  "cost_per_question_usd": 0.0,
+  "by_question_type": {
+    "domain-relevant": {
+      "n": 4,
+      "accuracy": 0.0
+    },
+    "metrics-generated": {
+      "n": 6,
+      "accuracy": 0.1667
+    },
+    "novel-generated": {
+      "n": 2,
+      "accuracy": 0.5
+    }
+  }
+}

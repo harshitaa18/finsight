@@ -1,0 +1,21 @@
+{
+  "run": "r_vector_filters_rerank",
+  "system": "rag",
+  "retriever": "vector+filters+rerank",
+  "n": 150,
+  "page_hit@1": 0.2,
+  "page_recall@1": 0.19,
+  "doc_hit@1": 0.86,
+  "page_hit@3": 0.3933,
+  "page_recall@3": 0.3667,
+  "doc_hit@3": 0.9467,
+  "page_hit@5": 0.5,
+  "page_recall@5": 0.4567,
+  "doc_hit@5": 0.9733,
+  "page_hit@10": 0.64,
+  "page_recall@10": 0.59,
+  "doc_hit@10": 0.9867,
+  "mrr": 0.3281,
+  "parsed_company_ok": 0.98,
+  "retrieval_p50_s": 1.331
+}

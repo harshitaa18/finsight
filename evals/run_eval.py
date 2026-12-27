@@ -17,13 +17,16 @@ import csv
 import json
 import os
 import statistics
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tqdm import tqdm
 
 from finsight import db, rag
 from finsight.data import load_questions
+from finsight.llm import DailyQuotaExceeded
 from finsight.metrics import gold_pages, mean, retrieval_metrics
 from finsight.query_parse import parse
 from finsight.retrieval import Retriever, RetrieverConfig
@@ -41,7 +44,14 @@ def run(a) -> dict:
         qs = [q for q in qs if q.id in set(a.ids.split(","))]
     qs = qs[: a.limit]
     conn = db.connect()
-    retriever = Retriever(conn, RetrieverConfig.from_spec(a.retriever))
+    local = threading.local()
+
+    def conn_for_thread():  # psycopg connections must not be shared across threads
+        if not hasattr(local, "conn"):
+            local.conn = db.connect()
+        return local.conn
+
+    retriever = Retriever(conn, RetrieverConfig.from_spec(a.retriever), conn_factory=conn_for_thread)
     agent = None
     if not a.retrieval_only:
         from finsight.judge import judge
@@ -49,48 +59,69 @@ def run(a) -> dict:
             from finsight.agent import FinSightAgent
             agent = FinSightAgent(retriever, k_per_query=a.k)
 
-    with out_path.open("a") as f:
-        for q in tqdm(qs, desc=a.name):
-            gold = gold_pages(q.evidence)
-            t = time.time()
-            ranked = retriever.search(q.question, max(KS))
-            meta = parse(q.question)
-            rec = {
-                "id": q.id, "question": q.question, "gold_answer": q.answer, "company": q.company,
-                "doc_name": q.doc_name, "question_type": q.question_type, "reasoning": q.reasoning,
-                "system": a.system, "retriever": a.retriever,
-                "parsed_company_ok": float(meta.company == q.company),
-                "gold_pages": sorted([d, p + 1] for d, p in gold),
-                "retrieved": [[c["doc_name"], c["page_idx"] + 1, c["kind"], round(float(c["score"]), 4)] for c in ranked],
-                "retrieval_s": time.time() - t,
-                **retrieval_metrics(ranked, gold, KS),
-            }
-            if not a.retrieval_only:
-                try:
-                    if agent:
-                        r = agent.run(q.question)
-                        ans, cites, extra = r["answer"], r["citations"], {"steps": r["steps"], "calc": r["calc"]}
-                        in_t, out_t, lat = r["input_tokens"], r["output_tokens"], r["latency_s"]
-                    else:
-                        r = rag.answer(conn, q.question, a.k, retriever)
-                        ans, cites, extra = r.answer, r.citations, {}
-                        in_t, out_t, lat = r.input_tokens, r.output_tokens, r.retrieval_s + r.generation_s
-                    v = judge(q.question, q.answer, ans)
-                except Exception as e:  # record and continue; a crashed question counts as wrong
-                    rec.update(error=repr(e)[:500])
-                    f.write(json.dumps(rec) + "\n")
-                    f.flush()
-                    continue
-                rec.update(
-                    answer=ans, citations=cites, label=v.label, judge_reason=v.reason,
-                    correct=float(v.label == "correct"), hallucination=float(v.label == "incorrect"),
-                    refusal=float(v.label == "refusal"),
-                    cited_gold=float(any((c["doc_name"], c["page"] - 1) in gold for c in cites)),
-                    input_tokens=in_t, output_tokens=out_t, latency_s=lat, **extra,
-                )
-                time.sleep(a.sleep)  # stay under free-tier requests/minute
-            f.write(json.dumps(rec) + "\n")
-            f.flush()
+    lock = threading.Lock()
+
+    stop = threading.Event()
+
+    def one(q) -> dict | None:
+        if stop.is_set():
+            return None
+        gold = gold_pages(q.evidence)
+        t = time.time()
+        ranked = retriever.search(q.question, max(KS))
+        meta = parse(q.question)
+        rec = {
+            "id": q.id, "question": q.question, "gold_answer": q.answer, "company": q.company,
+            "doc_name": q.doc_name, "question_type": q.question_type, "reasoning": q.reasoning,
+            "system": a.system, "retriever": a.retriever,
+            "parsed_company_ok": float(meta.company == q.company),
+            "gold_pages": sorted([d, p + 1] for d, p in gold),
+            "retrieved": [[c["doc_name"], c["page_idx"] + 1, c["kind"], round(float(c["score"]), 4)] for c in ranked],
+            "retrieval_s": time.time() - t,
+            **retrieval_metrics(ranked, gold, KS),
+        }
+        if a.retrieval_only:
+            return rec
+        try:
+            if agent:
+                r = agent.run(q.question)
+                ans, cites, extra = r["answer"], r["citations"], {"steps": r["steps"], "calc": r["calc"]}
+                in_t, out_t, lat = r["input_tokens"], r["output_tokens"], r["latency_s"]
+            else:
+                r = rag.answer(conn_for_thread(), q.question, a.k, retriever)
+                ans, cites, extra = r.answer, r.citations, {}
+                in_t, out_t, lat = r.input_tokens, r.output_tokens, r.retrieval_s + r.generation_s
+            v = judge(q.question, q.answer, ans)
+        except DailyQuotaExceeded:
+            stop.set()
+            raise
+        except Exception as e:  # record and continue; an errored question counts as not correct
+            return {**rec, "error": repr(e)[:500]}
+        time.sleep(a.sleep)
+        return {
+            **rec, "answer": ans, "citations": cites, "label": v.label, "judge_reason": v.reason,
+            "correct": float(v.label == "correct"), "hallucination": float(v.label == "incorrect"),
+            "refusal": float(v.label == "refusal"),
+            "cited_gold": float(any((c["doc_name"], c["page"] - 1) in gold for c in cites)),
+            "input_tokens": in_t, "output_tokens": out_t, "latency_s": lat, **extra,
+        }
+
+    def safe(q):
+        try:
+            return one(q)
+        except DailyQuotaExceeded as e:
+            print(f"\nDAILY QUOTA EXCEEDED, stopping; rerun later to resume: {e}")
+            return None
+
+    with out_path.open("a") as f, ThreadPoolExecutor(a.workers) as ex:
+        for rec in tqdm(ex.map(safe, qs), total=len(qs), desc=a.name):
+            if rec is None:
+                continue
+            with lock:
+                f.write(json.dumps(rec) + "\n")
+                f.flush()
+    if stop.is_set():
+        raise SystemExit("stopped on daily quota; partial results saved (resumable)")
     return summarize(a.name)
 
 
@@ -139,5 +170,6 @@ if __name__ == "__main__":
     ap.add_argument("--k", type=int, default=5, help="chunks given to the LLM (per query for the agent)")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--ids", help="comma-separated financebench ids (for CI smoke tests)")
-    ap.add_argument("--sleep", type=float, default=4.0)
+    ap.add_argument("--sleep", type=float, default=0.0, help="pause per question (free-tier rate limits)")
+    ap.add_argument("--workers", type=int, default=1, help="questions evaluated concurrently (LLM latency-bound)")
     run(ap.parse_args())

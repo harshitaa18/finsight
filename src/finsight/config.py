@@ -13,8 +13,11 @@ class Settings(BaseSettings):
     gemini_api_key: str = "unset"  # the cloud dev proxy injects the real key; locally set it in .env
     embed_model: str = "BAAI/bge-small-en-v1.5"
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
-    llm_model: str = "gemini-3.5-flash"
-    judge_model: str = "gemini-3.5-flash"
+    # flash-lite: the free tier allows only ~20 requests/day for gemini-3.5-flash (measured: 429
+    # "GenerateRequestsPerDayPerProjectPerModel-FreeTier", limit 20), far too few for 150-question evals.
+    llm_model: str = "gemini-3.5-flash-lite"
+    judge_model: str = "gemini-3.5-flash-lite"
+    reasoning_effort: str | None = None  # None = provider default; e.g. "none"/"low" for faster, cheaper calls
 
     data_dir: Path = ROOT / "data"
     fb_dir: Path = ROOT / "data" / "raw" / "financebench"

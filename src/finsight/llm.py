@@ -16,6 +16,10 @@ from .config import settings
 from .tracing import observe, record_generation
 
 
+class DailyQuotaExceeded(RuntimeError):
+    """Per-day quota hit: retrying for hours is pointless, so stop the run cleanly (it is resumable)."""
+
+
 @dataclass
 class LLMResult:
     parsed: BaseModel | None
@@ -43,11 +47,14 @@ def generate(prompt: str, schema: type[BaseModel], model: str | None = None, tem
     for attempt in range(max_retries):
         t = time.time()
         try:
+            extra = {"reasoning_effort": settings.reasoning_effort} if settings.reasoning_effort else {}
             r = client().chat.completions.parse(
-                model=model, messages=[{"role": "user", "content": prompt}], response_format=schema, temperature=temperature
+                model=model, messages=[{"role": "user", "content": prompt}], response_format=schema, temperature=temperature, **extra
             )
-        except (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError, openai.APITimeoutError):
-            # free-tier requests-per-minute limits and transient errors: exponential backoff
+        except (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError, openai.APITimeoutError) as e:
+            # per-minute limits and transient errors: exponential backoff. Per-day limits: give up now.
+            if isinstance(e, openai.RateLimitError) and "PerDay" in str(e):
+                raise DailyQuotaExceeded(str(e)[:300]) from e
             if attempt == max_retries - 1:
                 raise
             time.sleep(delay)

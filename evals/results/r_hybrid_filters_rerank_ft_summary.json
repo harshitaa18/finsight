@@ -1,0 +1,21 @@
+{
+  "run": "r_hybrid_filters_rerank_ft",
+  "system": "rag",
+  "retriever": "hybrid+filters+rerank=models/finsight-reranker",
+  "n": 150,
+  "page_hit@1": 0.1067,
+  "page_recall@1": 0.0933,
+  "doc_hit@1": 0.8333,
+  "page_hit@3": 0.28,
+  "page_recall@3": 0.2467,
+  "doc_hit@3": 0.9133,
+  "page_hit@5": 0.4,
+  "page_recall@5": 0.3633,
+  "doc_hit@5": 0.9467,
+  "page_hit@10": 0.5467,
+  "page_recall@10": 0.5067,
+  "doc_hit@10": 0.98,
+  "mrr": 0.2258,
+  "parsed_company_ok": 0.98,
+  "retrieval_p50_s": 1.126
+}
