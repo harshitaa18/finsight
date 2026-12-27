@@ -1,9 +1,15 @@
-"""Thin Gemini wrapper: structured (JSON) output, retries on rate limits, token accounting."""
+"""LLM client: any OpenAI-compatible chat endpoint, Gemini by default.
+
+Gemini exposes an OpenAI-compatible API (base_url below), so one client works for Gemini,
+OpenAI, vLLM/Ollama or any compatible server, just by changing LLM_BASE_URL / LLM_MODEL.
+Structured outputs: we pass a Pydantic model as response_format, and the server constrains
+decoding to that JSON schema, so parsing never fails on free-form text.
+"""
 import time
 from dataclasses import dataclass
 
-from google import genai
-from google.genai import types
+import openai
+from openai import OpenAI
 from pydantic import BaseModel
 
 from .config import settings
@@ -19,44 +25,37 @@ class LLMResult:
     latency_s: float
 
 
-_client: genai.Client | None = None
+_client: OpenAI | None = None
 
 
-def client() -> genai.Client:
+def client() -> OpenAI:
     global _client
     if _client is None:
-        _client = genai.Client(api_key=settings.gemini_api_key)
+        # In the cloud dev environment the network proxy injects the real key; locally set GEMINI_API_KEY.
+        _client = OpenAI(api_key=settings.gemini_api_key, base_url=settings.llm_base_url, max_retries=0, timeout=120)
     return _client
 
 
 @observe(name="llm", as_type="generation")
-def generate(prompt: str, schema: type[BaseModel], model: str | None = None, temperature: float = 0.0, max_retries: int = 6) -> LLMResult:
-    cfg = types.GenerateContentConfig(
-        temperature=temperature,
-        response_mime_type="application/json",
-        response_schema=schema,
-    )
+def generate(prompt: str, schema: type[BaseModel], model: str | None = None, temperature: float = 0.0, max_retries: int = 8) -> LLMResult:
+    model = model or settings.llm_model
     delay = 5.0
     for attempt in range(max_retries):
         t = time.time()
         try:
-            r = client().models.generate_content(model=model or settings.llm_model, contents=prompt, config=cfg)
-        except genai.errors.APIError as e:
-            # 429 = free-tier rate limit, 5xx = transient; back off and retry
-            if (e.code == 429 or (e.code or 0) >= 500) and attempt < max_retries - 1:
-                time.sleep(delay)
-                delay = min(delay * 2, 60)
-                continue
-            raise
-        u = r.usage_metadata
-        in_t = (u.prompt_token_count or 0) if u else 0
-        out_t = ((u.candidates_token_count or 0) + (u.thoughts_token_count or 0)) if u else 0
-        record_generation(model or settings.llm_model, in_t, out_t)
-        return LLMResult(
-            parsed=r.parsed,
-            text=r.text or "",
-            input_tokens=in_t,
-            output_tokens=out_t,
-            latency_s=time.time() - t,
-        )
+            r = client().chat.completions.parse(
+                model=model, messages=[{"role": "user", "content": prompt}], response_format=schema, temperature=temperature
+            )
+        except (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError, openai.APITimeoutError):
+            # free-tier requests-per-minute limits and transient errors: exponential backoff
+            if attempt == max_retries - 1:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, 90)
+            continue
+        msg = r.choices[0].message
+        in_t = r.usage.prompt_tokens if r.usage else 0
+        out_t = r.usage.completion_tokens if r.usage else 0
+        record_generation(model, in_t, out_t)
+        return LLMResult(parsed=msg.parsed, text=msg.content or "", input_tokens=in_t, output_tokens=out_t, latency_s=time.time() - t)
     raise RuntimeError("unreachable")

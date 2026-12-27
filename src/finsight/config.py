@@ -12,8 +12,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://finsight:finsight@localhost:5432/finsight"
     gemini_api_key: str = "unset"  # the cloud dev proxy injects the real key; locally set it in .env
     embed_model: str = "BAAI/bge-small-en-v1.5"
-    llm_model: str = "gemini-2.5-flash"
-    judge_model: str = "gemini-2.5-flash"
+    llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    llm_model: str = "gemini-3.5-flash"
+    judge_model: str = "gemini-3.5-flash"
 
     data_dir: Path = ROOT / "data"
     fb_dir: Path = ROOT / "data" / "raw" / "financebench"

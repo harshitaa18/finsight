@@ -9,7 +9,6 @@ dependencies = [
   "pgvector>=0.3",
   "sentence-transformers>=3.0",
   "torch>=2.3",
-  "google-genai>=1.0",
   "pydantic-settings>=2.3",
   "tqdm",
   "pandas",
@@ -23,6 +22,7 @@ dependencies = [
   "uvicorn[standard]>=0.58.0",
   "prometheus-client>=0.27.0",
   "httpx>=0.29.0",
+  "openai>=3.76.1",
 ]
 
 [project.optional-dependencies]
