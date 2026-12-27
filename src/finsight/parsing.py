@@ -5,11 +5,10 @@ Tables are extracted separately as Markdown so row/column structure survives; pl
 `get_text()` flattens a table into one number per line, which loses which column a
 number belongs to (a common failure mode on financial statements).
 """
-from dataclasses import dataclass, field
-from pathlib import Path
-
 import json
 import re
+from dataclasses import dataclass, field
+from pathlib import Path
 
 import pymupdf
 

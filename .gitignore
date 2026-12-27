@@ -7,3 +7,4 @@ data/processed/
 evals/results/*.jsonl
 .pytest_cache/
 *.egg-info/
+models/

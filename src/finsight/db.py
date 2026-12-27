@@ -55,7 +55,7 @@ def insert_chunks(conn, chunks, vectors: np.ndarray) -> None:
             "COPY chunks (doc_name, company, year, doc_type, page_idx, kind, chunk_idx, content, embedding) FROM STDIN WITH (FORMAT BINARY)"
         ) as copy:
             copy.set_types(["text", "text", "int4", "text", "int4", "text", "int4", "text", "vector"])
-            for c, v in zip(chunks, vectors):
+            for c, v in zip(chunks, vectors, strict=True):
                 copy.write_row((c.doc_name, c.company, c.year, c.doc_type, c.page_idx, c.kind, c.chunk_idx, c.content, v))
 
 
@@ -63,11 +63,17 @@ def build_index(conn) -> None:
     conn.execute(HNSW)
 
 
-def vector_search(conn, qvec: np.ndarray, k: int = 5) -> list[dict]:
+def vector_search(conn, qvec: np.ndarray, k: int = 5, allowed_ids: list[int] | None = None) -> list[dict]:
+    if allowed_ids is None:
+        sql, params = "", ()
+    else:
+        # Filtered search: the metadata subset (one filing, ~1-3k chunks) is small, so an exact
+        # scan is fast and avoids HNSW's post-filtering returning fewer than k rows.
+        sql, params = "WHERE id = ANY(%s)", (allowed_ids,)
     rows = conn.execute(
-        """SELECT id, doc_name, company, year, page_idx, kind, content, 1 - (embedding <=> %s) AS score
-           FROM chunks ORDER BY embedding <=> %s LIMIT %s""",
-        (qvec, qvec, k),
+        f"""SELECT id, doc_name, company, year, page_idx, kind, content, 1 - (embedding <=> %s) AS score
+           FROM chunks {sql} ORDER BY embedding <=> %s LIMIT %s""",
+        (qvec, *params, qvec, k),
     ).fetchall()
     cols = ["id", "doc_name", "company", "year", "page_idx", "kind", "content", "score"]
-    return [dict(zip(cols, r)) for r in rows]
+    return [dict(zip(cols, r, strict=True)) for r in rows]

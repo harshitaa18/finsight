@@ -1,0 +1,45 @@
+# Retrieval + answer regression eval on a fixed subset of FinanceBench (CI-sized).
+# The full 150-question ablation runs locally (indexing 84 filings takes ~1h on CPU).
+# Retrieval metrics need no secrets; answer accuracy runs only if GEMINI_API_KEY is set.
+name: eval
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["src/**", "evals/**"]
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: finsight, POSTGRES_PASSWORD: finsight, POSTGRES_DB: finsight }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U finsight" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://finsight:finsight@localhost:5432/finsight
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: ./scripts/download_data.sh
+      - uses: actions/cache@v4
+        with:
+          path: data/processed/pages
+          key: pages-${{ hashFiles('src/finsight/parsing.py', 'evals/ci_subset.txt') }}
+      - name: parse + index the CI subset's filings
+        run: |
+          uv run python -m finsight.ingest parse --ids-file evals/ci_subset.txt --workers 4
+          uv run python -m finsight.ingest index --ids-file evals/ci_subset.txt
+      - name: retrieval eval
+        run: uv run python evals/run_eval.py --name ci_retrieval --retriever hybrid+filters --retrieval-only --ids "$(paste -sd, evals/ci_subset.txt)"
+      - name: answer eval (agent)
+        if: env.GEMINI_API_KEY != ''
+        run: uv run python evals/run_eval.py --name ci_agent --retriever hybrid+filters --system agent --ids "$(paste -sd, evals/ci_subset.txt)"
+      - name: check thresholds
+        run: uv run python evals/check_thresholds.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: eval-results, path: evals/results/ }

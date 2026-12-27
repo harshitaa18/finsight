@@ -1,0 +1,7 @@
+.venv
+data
+models/_ckpt
+ui/node_modules
+ui/.next
+evals/results
+.git

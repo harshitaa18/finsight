@@ -52,10 +52,11 @@ def retrieve(conn, question: str, k: int) -> list[dict]:
     return db.vector_search(conn, embed_query(question), k)
 
 
-def answer(conn, question: str, k: int | None = None) -> RAGResult:
+def answer(conn, question: str, k: int | None = None, retriever=None) -> RAGResult:
+    """Single-shot RAG. `retriever` (finsight.retrieval.Retriever) defaults to plain vector search."""
     k = k or settings.top_k
     t = time.time()
-    chunks = retrieve(conn, question, k)
+    chunks = retriever.search(question, k) if retriever else retrieve(conn, question, k)
     t_ret = time.time() - t
     out = generate(PROMPT.format(context=format_context(chunks), question=question), AnswerOut)
     parsed: AnswerOut | None = out.parsed  # type: ignore[assignment]

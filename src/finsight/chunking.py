@@ -27,10 +27,26 @@ class Chunk:
 
 
 def _clean(text: str) -> str:
-    text = text.replace("\u00a0", " ")
+    text = text.replace("\x00", "").replace("\u00a0", " ")  # NUL bytes break Postgres TEXT
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n", text)
     return text.strip()
+
+
+def clean_table(md: str) -> str:
+    """Strip PyMuPDF markdown noise that wastes embedding tokens: bold markers, placeholder
+    'ColN' headers, and runs of empty cells (from currency-symbol columns)."""
+    md = md.replace("\x00", "").replace("**", "").replace("<br>", " ")
+    md = re.sub(r"\|Col\d+", "|", md)
+    lines = []
+    for line in md.splitlines():
+        if re.fullmatch(r"\|?(\s*:?-+:?\s*\|)+\s*:?-*:?\s*", line):  # separator row
+            continue
+        line = re.sub(r"\|(\s*\|)+", "|", line)  # collapse empty cells
+        line = re.sub(r"\|\s*\$\s*\|", "|", line)  # lone "$" cells
+        if line.strip("| "):
+            lines.append(line.strip())
+    return "\n".join(lines)
 
 
 def split_words(text: str, size: int, overlap: int) -> list[str]:
@@ -58,5 +74,5 @@ def chunk_document(pages, meta: dict, size: int = 250, overlap: int = 50, min_wo
             if len(piece.split()) >= min_words:
                 chunks.append(Chunk(doc_name, company, year, doc_type, p.page_idx, "text", len(chunks), f"{header} {piece}"))
         for t in p.tables:
-            chunks.append(Chunk(doc_name, company, year, doc_type, p.page_idx, "table", len(chunks), f"{header}\n{t}"))
+            chunks.append(Chunk(doc_name, company, year, doc_type, p.page_idx, "table", len(chunks), f"{header}\n{clean_table(t)}"))
     return chunks

@@ -29,3 +29,12 @@ def test_tiny_fragments_dropped():
 def test_looks_tabular():
     assert looks_tabular(" ".join(["$1,234", "(56)", "7.8%"] * 12))
     assert not looks_tabular("The company was founded in 1902 in Minnesota.")
+
+
+def test_clean_table():
+    from finsight.chunking import clean_table
+
+    md = "|(Millions)|Col2|2018|Col4|2017|\n|---|---|---|---|---|\n|**Net income**|$|**5,363**||4,869|"
+    out = clean_table(md)
+    assert "**" not in out and "Col" not in out and "---" not in out
+    assert "|Net income|5,363|4,869|" in out

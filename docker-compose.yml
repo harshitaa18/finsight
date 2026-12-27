@@ -15,5 +15,32 @@ services:
       test: ["CMD-SHELL", "pg_isready -U finsight"]
       interval: 5s
       retries: 10
+
+  # `docker compose --profile app up` runs the full stack (after `make parse index` on the host)
+  api:
+    profiles: ["app"]
+    build: .
+    environment:
+      DATABASE_URL: postgresql://finsight:finsight@db:5432/finsight
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      FINSIGHT_RETRIEVER: ${FINSIGHT_RETRIEVER:-hybrid+filters}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
+    volumes:
+      - ./models:/app/models:ro
+      - ./data/raw/financebench/pdfs:/app/data/raw/financebench/pdfs:ro
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  ui:
+    profiles: ["app"]
+    build:
+      context: ./ui
+      args: { NEXT_PUBLIC_API_URL: "http://localhost:8000" }
+    ports: ["3000:3000"]
+    depends_on: [api]
+
 volumes:
   pgdata:

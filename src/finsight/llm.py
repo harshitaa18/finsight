@@ -7,6 +7,7 @@ from google.genai import types
 from pydantic import BaseModel
 
 from .config import settings
+from .tracing import observe, record_generation
 
 
 @dataclass
@@ -28,6 +29,7 @@ def client() -> genai.Client:
     return _client
 
 
+@observe(name="llm", as_type="generation")
 def generate(prompt: str, schema: type[BaseModel], model: str | None = None, temperature: float = 0.0, max_retries: int = 6) -> LLMResult:
     cfg = types.GenerateContentConfig(
         temperature=temperature,
@@ -47,11 +49,14 @@ def generate(prompt: str, schema: type[BaseModel], model: str | None = None, tem
                 continue
             raise
         u = r.usage_metadata
+        in_t = (u.prompt_token_count or 0) if u else 0
+        out_t = ((u.candidates_token_count or 0) + (u.thoughts_token_count or 0)) if u else 0
+        record_generation(model or settings.llm_model, in_t, out_t)
         return LLMResult(
             parsed=r.parsed,
             text=r.text or "",
-            input_tokens=(u.prompt_token_count or 0) if u else 0,
-            output_tokens=((u.candidates_token_count or 0) + (u.thoughts_token_count or 0)) if u else 0,
+            input_tokens=in_t,
+            output_tokens=out_t,
             latency_s=time.time() - t,
         )
     raise RuntimeError("unreachable")
