@@ -1,0 +1,21 @@
+{
+  "run": "r_hybrid",
+  "system": "rag",
+  "retriever": "hybrid",
+  "n": 150,
+  "page_hit@1": 0.14,
+  "page_recall@1": 0.13,
+  "doc_hit@1": 0.5933,
+  "page_hit@3": 0.24,
+  "page_recall@3": 0.2233,
+  "doc_hit@3": 0.7933,
+  "page_hit@5": 0.3133,
+  "page_recall@5": 0.2833,
+  "doc_hit@5": 0.8333,
+  "page_hit@10": 0.4133,
+  "page_recall@10": 0.38,
+  "doc_hit@10": 0.9133,
+  "mrr": 0.2148,
+  "parsed_company_ok": 0.98,
+  "retrieval_p50_s": 0.84
+}

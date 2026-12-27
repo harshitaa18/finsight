@@ -1,0 +1,21 @@
+{
+  "run": "r_vector_filters",
+  "system": "rag",
+  "retriever": "vector+filters",
+  "n": 150,
+  "page_hit@1": 0.2,
+  "page_recall@1": 0.1867,
+  "doc_hit@1": 0.8267,
+  "page_hit@3": 0.3867,
+  "page_recall@3": 0.3733,
+  "doc_hit@3": 0.9267,
+  "page_hit@5": 0.44,
+  "page_recall@5": 0.4133,
+  "doc_hit@5": 0.96,
+  "page_hit@10": 0.5867,
+  "page_recall@10": 0.5467,
+  "doc_hit@10": 0.98,
+  "mrr": 0.3147,
+  "parsed_company_ok": 0.98,
+  "retrieval_p50_s": 1.066
+}

@@ -1,0 +1,21 @@
+{
+  "run": "r_bm25",
+  "system": "rag",
+  "retriever": "bm25",
+  "n": 150,
+  "page_hit@1": 0.0933,
+  "page_recall@1": 0.0933,
+  "doc_hit@1": 0.42,
+  "page_hit@3": 0.12,
+  "page_recall@3": 0.12,
+  "doc_hit@3": 0.5667,
+  "page_hit@5": 0.1733,
+  "page_recall@5": 0.1667,
+  "doc_hit@5": 0.6467,
+  "page_hit@10": 0.2333,
+  "page_recall@10": 0.22,
+  "doc_hit@10": 0.7467,
+  "mrr": 0.1247,
+  "parsed_company_ok": 0.98,
+  "retrieval_p50_s": 0.001
+}

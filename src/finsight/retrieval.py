@@ -21,7 +21,7 @@ import Stemmer
 
 from . import db
 from .embeddings import embed_query
-from .query_parse import parse
+from .query_parse import keyword_query, parse
 
 RRF_K = 60
 POOL = 50  # candidates per retriever before fusion / reranking
@@ -110,7 +110,7 @@ class Retriever:
         if cfg.mode in ("vector", "hybrid"):
             lists.append(db.vector_search(self.conn, embed_query(question), pool, allowed_ids=allowed))
         if cfg.mode in ("bm25", "hybrid"):
-            lists.append(self.corpus.bm25_search(question, pool, mask))
+            lists.append(self.corpus.bm25_search(keyword_query(question), pool, mask))
         cands = lists[0] if len(lists) == 1 else rrf(lists)
         if cfg.reranker:
             cands = cands[: cfg.rerank_pool]

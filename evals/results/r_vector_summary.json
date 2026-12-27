@@ -1,0 +1,21 @@
+{
+  "run": "r_vector",
+  "system": "rag",
+  "retriever": "vector",
+  "n": 150,
+  "page_hit@1": 0.1133,
+  "page_recall@1": 0.1133,
+  "doc_hit@1": 0.54,
+  "page_hit@3": 0.2867,
+  "page_recall@3": 0.2667,
+  "doc_hit@3": 0.8,
+  "page_hit@5": 0.3333,
+  "page_recall@5": 0.31,
+  "doc_hit@5": 0.8667,
+  "page_hit@10": 0.46,
+  "page_recall@10": 0.4267,
+  "doc_hit@10": 0.92,
+  "mrr": 0.2207,
+  "parsed_company_ok": 0.98,
+  "retrieval_p50_s": 0.753
+}

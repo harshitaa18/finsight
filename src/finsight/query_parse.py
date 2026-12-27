@@ -57,3 +57,22 @@ def parse(question: str) -> QueryMeta:
     company = next((c for pat, c in _PATS if pat.search(q)), None)
     years = [int(y) for y in YEAR_RE.findall(question)]
     return QueryMeta(company, max(years) if years else None)
+
+
+INSTRUCTION = re.compile(
+    r"^(give|answer|please|respond|provide|use|round|calculate what|if .{0,40}(not|n't) (useful|available|relevant)|"
+    r"(this|the) (metric|ratio) is (defined|calculated))",
+    re.I,
+)
+
+
+def keyword_query(question: str) -> str:
+    """Normalize a question for BM25 (keyword) search:
+    - split fiscal-year tokens: 'FY2018' -> '2018' (filings write the bare year in tables);
+    - drop instruction sentences ('Give a response ... relying on the cash flow statement')
+      whose words (question, response, details, shown) only add noise to lexical matching.
+    The dense retriever still gets the full question."""
+    q = re.sub(r"\bFY\s?((?:19|20)\d{2})\b", r"\1", question, flags=re.I)
+    sents = re.split(r"(?<=[.?!])\s+", q)
+    kept = [s for s in sents if not INSTRUCTION.match(s.strip())]
+    return " ".join(kept or sents)

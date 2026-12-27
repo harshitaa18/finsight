@@ -28,3 +28,11 @@ def test_calculator_rejects(bad):
 def test_query_parse(q, company, year):
     m = parse(q)
     assert (m.company, m.year) == (company, year)
+
+
+def test_keyword_query():
+    from finsight.query_parse import keyword_query
+
+    q = "What is the FY2018 capital expenditure for 3M? Give a response to the question by relying on the details shown in the cash flow statement."
+    assert keyword_query(q) == "What is the 2018 capital expenditure for 3M?"
+    assert keyword_query("Give me nothing else") == "Give me nothing else"  # never returns empty
