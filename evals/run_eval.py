@@ -38,7 +38,12 @@ KS = (1, 3, 5, 10)
 def run(a) -> dict:
     RESULTS.mkdir(exist_ok=True)
     out_path = RESULTS / f"{a.name}.jsonl"
-    done = {json.loads(l)["id"] for l in out_path.read_text().splitlines()} if out_path.exists() else set()
+    done: set[str] = set()
+    if out_path.exists():
+        # resume: keep finished rows, drop errored ones so they are retried
+        kept = [l for l in out_path.read_text().splitlines() if l.strip() and "error" not in json.loads(l)]
+        out_path.write_text("".join(l + "\n" for l in kept))
+        done = {json.loads(l)["id"] for l in kept}
     qs = [q for q in load_questions() if q.id not in done]
     if a.ids:
         qs = [q for q in qs if q.id in set(a.ids.split(","))]

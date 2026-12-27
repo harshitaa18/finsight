@@ -34,10 +34,10 @@ jobs:
           uv run python -m finsight.ingest parse --ids-file evals/ci_subset.txt --workers 4
           uv run python -m finsight.ingest index --ids-file evals/ci_subset.txt
       - name: retrieval eval
-        run: uv run python evals/run_eval.py --name ci_retrieval --retriever hybrid+filters --retrieval-only --ids "$(paste -sd, evals/ci_subset.txt)"
+        run: uv run python evals/run_eval.py --name ci_retrieval --retriever vector+filters+rerank --retrieval-only --ids "$(paste -sd, evals/ci_subset.txt)"
       - name: answer eval (agent)
         if: env.GEMINI_API_KEY != ''
-        run: uv run python evals/run_eval.py --name ci_agent --retriever hybrid+filters --system agent --ids "$(paste -sd, evals/ci_subset.txt)"
+        run: uv run python evals/run_eval.py --name ci_agent --retriever vector+filters+rerank --system agent --ids "$(paste -sd, evals/ci_subset.txt)"
       - name: check thresholds
         run: uv run python evals/check_thresholds.py
       - uses: actions/upload-artifact@v4

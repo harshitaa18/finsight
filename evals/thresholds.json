@@ -1,0 +1,8 @@
+{
+  "ci_retrieval": {
+    "page_hit@5": 0.47,
+    "page_recall@10": 0.55,
+    "mrr": 0.25,
+    "doc_hit@5": 0.95
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "run": "ci_retrieval",
+  "system": "rag",
+  "retriever": "vector+filters+rerank",
+  "n": 19,
+  "page_hit@1": 0.1053,
+  "page_recall@1": 0.1053,
+  "doc_hit@1": 1.0,
+  "page_hit@3": 0.5263,
+  "page_recall@3": 0.5,
+  "doc_hit@3": 1.0,
+  "page_hit@5": 0.5263,
+  "page_recall@5": 0.5,
+  "doc_hit@5": 1.0,
+  "page_hit@10": 0.6316,
+  "page_recall@10": 0.6053,
+  "doc_hit@10": 1.0,
+  "mrr": 0.2873,
+  "parsed_company_ok": 1.0,
+  "retrieval_p50_s": 0.871
+}

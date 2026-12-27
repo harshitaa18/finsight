@@ -40,6 +40,19 @@ def client() -> OpenAI:
     return _client
 
 
+def _body(e: openai.APIStatusError) -> str:
+    # str(e) is only "Error code: 429"; the quota id lives in the response body
+    try:
+        return e.response.text
+    except Exception:
+        return str(e.body or e)
+
+
+def _is_daily(e: openai.APIStatusError) -> bool:
+    b = _body(e)
+    return "PerDay" in b or "per day" in b.lower()
+
+
 @observe(name="llm", as_type="generation")
 def generate(prompt: str, schema: type[BaseModel], model: str | None = None, temperature: float = 0.0, max_retries: int = 8) -> LLMResult:
     model = model or settings.llm_model
@@ -53,8 +66,8 @@ def generate(prompt: str, schema: type[BaseModel], model: str | None = None, tem
             )
         except (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError, openai.APITimeoutError) as e:
             # per-minute limits and transient errors: exponential backoff. Per-day limits: give up now.
-            if isinstance(e, openai.RateLimitError) and "PerDay" in str(e):
-                raise DailyQuotaExceeded(str(e)[:300]) from e
+            if isinstance(e, openai.RateLimitError) and _is_daily(e):
+                raise DailyQuotaExceeded(_body(e)[:300]) from e
             if attempt == max_retries - 1:
                 raise
             time.sleep(delay)
