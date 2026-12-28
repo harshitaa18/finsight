@@ -117,7 +117,7 @@ flowchart LR
 | **Leak-free reranker training data** | Synthetic questions come from **60 of the 284 FinanceBench filings that no eval question uses** (asserted in code); the 150 test questions are never seen. Hard negatives are BM25 hits from the same filing on other pages. |
 | **Calculator tool** | LLMs make arithmetic slips; the agent extracts cited operands and an expression, and a safe AST evaluator (numbers and operators only, no `eval`) computes the result. |
 | **Verify step + "not found"** | For finance, a refusal is far cheaper than a confident wrong number. The verifier checks the draft against its cited pages, retries retrieval once, then refuses. |
-| **OpenAI-compatible LLM client** | Gemini via its OpenAI-compatible endpoint; switching to any other compatible model is a config change. Pydantic schemas give structured JSON outputs. |
+| **Two LLM backends, one interface** | Gemini (free tier, OpenAI-compatible endpoint) or Claude (official Anthropic SDK), chosen by model name in config. Both return Pydantic-validated structured outputs, so the agent code never parses free text. Using a different model as judge than as answerer reduces self-preference bias. |
 
 ## Evaluation
 

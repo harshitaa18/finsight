@@ -1,4 +1,8 @@
-"""LLM client: any OpenAI-compatible chat endpoint, Gemini by default.
+"""LLM client. Two backends behind one generate() call:
+
+- Claude (model names starting with "claude-"): the official Anthropic SDK, with structured
+  outputs via messages.parse(output_format=PydanticModel). Needs ANTHROPIC_API_KEY.
+- Any OpenAI-compatible chat endpoint otherwise, Gemini by default (free tier).
 
 Gemini exposes an OpenAI-compatible API (base_url below), so one client works for Gemini,
 OpenAI, vLLM/Ollama or any compatible server, just by changing LLM_BASE_URL / LLM_MODEL.
@@ -8,6 +12,7 @@ decoding to that JSON schema, so parsing never fails on free-form text.
 import time
 from dataclasses import dataclass
 
+import anthropic
 import openai
 from openai import OpenAI
 from pydantic import BaseModel
@@ -53,9 +58,45 @@ def _is_daily(e: openai.APIStatusError) -> bool:
     return "PerDay" in b or "per day" in b.lower()
 
 
+_anthropic: anthropic.Anthropic | None = None
+
+
+def anthropic_client() -> anthropic.Anthropic:
+    global _anthropic
+    if _anthropic is None:
+        # The SDK retries 429/5xx itself with backoff; reads ANTHROPIC_API_KEY from the environment.
+        _anthropic = anthropic.Anthropic(max_retries=6, timeout=300)
+    return _anthropic
+
+
+def _generate_claude(prompt: str, schema: type[BaseModel], model: str) -> LLMResult:
+    # No temperature: current Claude models reject non-default sampling parameters.
+    # Thinking is adaptive (on by default); effort sets its depth and cost.
+    t = time.time()
+    for attempt in range(2):
+        r = anthropic_client().messages.parse(
+            model=model,
+            max_tokens=16000,
+            output_config={"effort": settings.claude_effort},
+            messages=[{"role": "user", "content": prompt}],
+            output_format=schema,
+        )
+        if r.stop_reason == "end_turn":
+            break
+        # schema_enforcement_failed can succeed on a resend; refusal / max_tokens will not.
+        if r.stop_reason != "schema_enforcement_failed" or attempt == 1:
+            raise RuntimeError(f"no usable output: stop_reason={r.stop_reason}")
+    in_t, out_t = r.usage.input_tokens, r.usage.output_tokens
+    record_generation(model, in_t, out_t)
+    text = next((b.text for b in reversed(r.content) if b.type == "text"), "")
+    return LLMResult(parsed=r.parsed_output, text=text, input_tokens=in_t, output_tokens=out_t, latency_s=time.time() - t)
+
+
 @observe(name="llm", as_type="generation")
 def generate(prompt: str, schema: type[BaseModel], model: str | None = None, temperature: float = 0.0, max_retries: int = 8) -> LLMResult:
     model = model or settings.llm_model
+    if model.startswith("claude-"):
+        return _generate_claude(prompt, schema, model)
     delay = 5.0
     for attempt in range(max_retries):
         t = time.time()

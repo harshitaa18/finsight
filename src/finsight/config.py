@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     # "GenerateRequestsPerDayPerProjectPerModel-FreeTier", limit 20), far too few for 150-question evals.
     llm_model: str = "gemini-3.5-flash-lite"
     judge_model: str = "gemini-3.5-flash-lite"
+    # Claude backend (LLM_MODEL=claude-haiku-5-5, JUDGE_MODEL=claude-sonnet-5-6): thinking depth / cost
+    claude_effort: str = "low"
     reasoning_effort: str | None = None  # None = provider default; e.g. "none"/"low" for faster, cheaper calls
 
     data_dir: Path = ROOT / "data"
