@@ -1,0 +1,18 @@
+{
+  "base": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "epochs": 1,
+  "lr": 2e-05,
+  "train_queries": 1721,
+  "train_pairs": 8605,
+  "train_seconds": 1436,
+  "dev_before": {
+    "mrr@10": 0.6595,
+    "hit@1": 0.4841,
+    "n": 283
+  },
+  "dev_after": {
+    "mrr@10": 0.8887,
+    "hit@1": 0.8021,
+    "n": 283
+  }
+}

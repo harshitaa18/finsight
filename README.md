@@ -12,7 +12,7 @@ open-source questions with gold answers and gold evidence pages over 84 real 10-
 > 🎥 Demo video: _coming soon_
 
 **Stack:** Python · PyTorch · Hugging Face sentence-transformers · Postgres + pgvector · BM25 ·
-LangGraph · Gemini (OpenAI-compatible API) · FastAPI · Next.js · Docker · GitHub Actions ·
+LangGraph · Claude (Anthropic SDK) / Gemini (OpenAI-compatible API) · FastAPI · Next.js · Docker · GitHub Actions ·
 Prometheus · Langfuse
 
 ## Results
@@ -61,18 +61,82 @@ What this says:
   model did so for 9. That is distribution shift between synthetic training queries and
   real analyst questions, and it is why the dev set was not a sufficient check. The fix is
   training queries that match real questions (narrative + table, generated per chunk by
-  an LLM), so its results are listed under [Limitations](#limitations) until it is measured.
+  an LLM). That v2 has now been measured. It is better than v1 but still worse than the base
+  model; see [Fine-tuned reranker v2](#fine-tuned-reranker-v2-retrieval-only-n--150).
 
-### Answer quality (n = 150, Gemini 3.5 Flash-Lite as answerer and judge)
+### Answer quality (n = 150, Claude Haiku 5.5 answers, Claude Sonnet 5.6 judges)
 
-| System | Retriever | Correct | Hallucinated (wrong answer) | "Not found" | Cites a gold page | p50 / p95 latency | Input tokens / q |
-|---|---|---|---|---|---|---|---|
-| Naive RAG (baseline) | dense, top-5 | 34.7% | 7.3% | 58.0% | 26.0% | 1.78 s / 4.51 s | 2,199 |
-| RAG | dense + filters + rerank | _run interrupted by the free-tier daily quota; rerun pending_ | | | | | |
-| LangGraph agent | dense + filters + rerank | _run interrupted by the free-tier daily quota; rerun pending_ | | | | | |
+Answerer `claude-haiku-5-5` and judge `claude-sonnet-5-6`, both at effort `low`. The two are
+different models, so the judge is not grading its own outputs.
 
-Baseline accuracy by FinanceBench question type: domain-relevant 40%, metrics-generated 24%,
-novel-generated 40%. Cost on the free tier is $0; output was 42 tokens per question on average.
+| System | Retriever | Correct | Hallucinated (wrong answer) | "Not found" | Cites a gold page | p50 / p95 latency | Input tokens / q | Cost / q |
+|---|---|---|---|---|---|---|---|---|
+| Naive RAG (baseline) | dense, top-5 | 38.7% | 6.0% | 55.3% | 27.3% | 1.53 s / 3.17 s | 3,214 | $0.00044 |
+| RAG | dense + filters + rerank | 52.0% | 8.0% | 40.0% | 42.7% | 6.12 s / 8.84 s | 3,248 | $0.00047 |
+| **LangGraph agent** | dense + filters + rerank | **71.3%** | 14.7% | 14.0% | 71.3% | 19.8 s / 54.6 s | 13,822 | $0.0020 |
+| *Gemini 3.5 Flash-Lite baseline (earlier run, Flash-Lite as answerer and judge)* | dense, top-5 | 34.7% | 7.3% | 58.0% | 26.0% | 1.78 s / 4.51 s | 2,199 | $0 (free tier) |
+
+Cost / q covers **answer-model (Haiku 5.5) tokens only**, at $0.10 / $0.50 per 1M input / output
+tokens. Judge calls are not counted in it; on a sample of 8 judge calls they averaged about 670
+input and 90 output tokens (about $0.002 per graded answer at Sonnet 5.6 list price). Every run
+finished with 0 errors. Latencies are wall-clock times on a shared 4-core CPU while other jobs
+(another eval, PDF parsing for reranker training) were running. The cross-encoder rerank runs
+on that CPU, so the two reranked rows are slowed by the contention. Treat their latencies as
+upper bounds.
+
+Accuracy by FinanceBench question type (domain-relevant / metrics-generated / novel-generated):
+baseline 30 / 30 / 56%, RAG 44 / 46 / 66%, agent 54 / **86** / 74%. The calculator tool and
+multi-query retrieval matter most on the computed-metric questions.
+
+Paired tests (bootstrap 95% CI, exact McNemar; n = 150):
+
+| Comparison | Metric | Δ | 95% CI | wins / losses | p |
+|---|---|---|---|---|---|
+| RAG (filters + rerank) vs baseline | correct | **+13.3 pts** | [+5.3, +21.3] | 31 / 11 | 0.003 |
+| RAG (filters + rerank) vs baseline | hallucinated | +2.0 pts | [−2.7, +6.7] | 8 / 5 | 0.58 (not significant) |
+| Agent vs baseline | correct | **+32.7 pts** | [+24.7, +41.3] | 53 / 4 | < 0.001 |
+| Agent vs baseline | hallucinated | **+8.7 pts** | [+3.3, +14.7] | 16 / 3 | 0.004 |
+| Agent vs RAG (same retriever) | correct | **+19.3 pts** | [+11.3, +27.3] | 35 / 6 | < 0.001 |
+| Agent vs RAG (same retriever) | hallucinated | +6.7 pts | [+0.7, +12.7] | 15 / 5 | 0.04 |
+
+What this says:
+- **The agent is much more accurate, and it is also more willing to be wrong.** Its "not found"
+  rate falls from 55% to 14%. Most of those questions become correct answers, but the
+  hallucination rate rises significantly, from 6.0% to 14.7%. 15 of the agent's 22 wrong
+  answers are questions the baseline declined. It also costs about 4.5× as much per question and is about 13× slower
+  at p50.
+- **Better retrieval alone is worth +13 points** with no change to the answer model, and it does
+  not significantly change hallucination.
+
+**Judge spot-check.** I read 10 randomly chosen questions in each run's
+`*_spotcheck.csv` and compared them with the gold answers (30 labels: the same 10 questions
+across the three runs). I agreed with **30 / 30** judge labels. One was lenient but
+defensible. On AmEx operating margin, the RAG answer opened with "cannot be determined"
+but went on to say operating margin is of limited use for a card issuer, which is the gold
+conclusion, and the judge marked it correct. Thirty labels is a small sample, so the judge
+could still be wrong on a few percent of rows.
+
+### Fine-tuned reranker v2 (retrieval only, n = 150)
+
+v2 adds LLM-written natural questions (Haiku 5.5, up to 32 per filing) to at most 10
+template table queries per filing, over 60 training filings that are not in the eval
+(1,721 train / 283 dev queries; 24 min of CPU training).
+
+| Retriever | Page hit@1 | Page hit@5 | Page recall@10 | Doc hit@5 | MRR | Top-1 result is a table |
+|---|---|---|---|---|---|---|
+| Dense + filters (no rerank) | 20.0% | 44.0% | 54.7% | 96.0% | 0.315 | 20 / 150 |
+| Dense + filters + base cross-encoder | 20.0% | 50.0% | 59.0% | 97.3% | 0.328 | 9 / 150 |
+| Dense + filters + fine-tuned v1 | 7.3% | 33.3% | 51.2% | 95.3% | 0.188 | 136 / 150 |
+| Dense + filters + fine-tuned **v2** | 16.0% | 38.0% | 55.3% | 96.0% | 0.262 | 119 / 150 |
+
+**v2 is still worse than the base model**: −12.0 pts page_hit@5 vs the base cross-encoder
+(95% CI [−20.7, −4.0], 12 / 30, p = 0.008). It is also −6.0 pts vs no rerank (CI [−14.0, +2.0],
+p = 0.20, not significant). It improves on v1 (+4.7 pts), and on its own dev set it again
+looks good (MRR@10 0.660 → 0.889, hit@1 0.484 → 0.802). The table bias has only partly gone.
+62% of v2's training positives are still table chunks, and the dev set has the same mix, so
+dev metrics reward the bias that hurts on real questions. The base cross-encoder stays the
+default. A v3 would need a positive mix balanced by chunk kind, plus a dev set drawn from
+real-question styles.
 <!-- RESULTS:END -->
 
 ## Architecture
@@ -185,16 +249,17 @@ api/            FastAPI service      ui/  Next.js app      tests/  pytest (no ne
   sourced from a different page still counts as a retrieval miss.
 - The LLM judge can be wrong, especially on open-ended "domain-relevant" questions; the
   spot-check CSVs exist so judgments can be audited.
-- The fine-tuned reranker (v1) is worse than the base model on real questions (see Results):
-  its template-generated table queries under-represent narrative questions. A v2 with
-  LLM-generated queries is in progress.
-- The judge is the same model family as the answerer (Gemini Flash-Lite), so it may share
-  its blind spots; use the spot-check CSVs to audit it.
+- Both fine-tuned rerankers (v1 and v2) are worse than the base model on real questions (see
+  Results). Their training positives are mostly tables, so both learned "tables are relevant".
+- In the Claude runs the judge (Sonnet 5.6) is a different model from the answerer (Haiku 5.5).
+  It is still a Claude model, so the two may share blind spots. A 30-label manual spot check
+  agreed with every label, but that sample is small. The older Gemini baseline row uses
+  Flash-Lite as both answerer and judge.
 - BM25 query normalization (dropping instruction sentences like "Round to two decimals")
   was designed after looking at eval failures; there is no separate dev split of
   FinanceBench, so the BM25/hybrid rows are slightly optimistic.
-- Free-tier quotas (500 requests/day on Flash-Lite) cap how many answer runs fit in a day;
-  the eval runner is resumable for this reason.
+- With the default Gemini backend, free-tier quotas (500 requests/day on Flash-Lite) cap how
+  many answer runs fit in a day. The eval runner is resumable for this reason.
 - Scanned PDFs (no text layer) are not OCR'd.
 - Indexing runs on CPU and takes 1–2 hours for 84 filings.
 

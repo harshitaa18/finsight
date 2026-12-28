@@ -1,0 +1,45 @@
+{
+  "run": "e2e_agent_claude",
+  "system": "agent",
+  "retriever": "vector+filters+rerank",
+  "n": 150,
+  "page_hit@1": 0.2,
+  "page_recall@1": 0.19,
+  "doc_hit@1": 0.86,
+  "page_hit@3": 0.3933,
+  "page_recall@3": 0.3667,
+  "doc_hit@3": 0.9467,
+  "page_hit@5": 0.5,
+  "page_recall@5": 0.4567,
+  "doc_hit@5": 0.9733,
+  "page_hit@10": 0.64,
+  "page_recall@10": 0.59,
+  "doc_hit@10": 0.9867,
+  "mrr": 0.3281,
+  "parsed_company_ok": 0.98,
+  "retrieval_p50_s": 4.603,
+  "errors": 0,
+  "accuracy": 0.7133,
+  "hallucination_rate": 0.1467,
+  "refusal_rate": 0.14,
+  "cited_gold_page": 0.7133,
+  "latency_p50_s": 19.79,
+  "latency_p95_s": 54.57,
+  "avg_input_tokens": 13822,
+  "avg_output_tokens": 1245,
+  "cost_per_question_usd": 0.002005,
+  "by_question_type": {
+    "domain-relevant": {
+      "n": 50,
+      "accuracy": 0.54
+    },
+    "metrics-generated": {
+      "n": 50,
+      "accuracy": 0.86
+    },
+    "novel-generated": {
+      "n": 50,
+      "accuracy": 0.74
+    }
+  }
+}
