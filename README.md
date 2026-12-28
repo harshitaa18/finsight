@@ -9,7 +9,9 @@ Accuracy is measured on [FinanceBench](https://github.com/patronus-ai/financeben
 open-source questions with gold answers and gold evidence pages over 84 real 10-K / 10-Q /
 8-K / earnings filings.
 
-> 🎥 Demo video: _coming soon_
+![FinSight answering a calculation question with a page citation and agent trace](docs/images/03-calculator.png)
+
+See the full flow in [How it looks](#how-it-looks).
 
 **Stack:** Python · PyTorch · Hugging Face sentence-transformers · Postgres + pgvector · BM25 ·
 LangGraph · Claude (Anthropic SDK) / Gemini (OpenAI-compatible API) · FastAPI · Next.js · Docker · GitHub Actions ·
@@ -227,12 +229,44 @@ Full stack in Docker: `docker compose --profile app up --build`.
   trace with one span per agent step and one generation per LLM call (model + tokens).
   Disabled when keys are absent, so tests and CI don't depend on it.
 
+## How it looks
+
+Screenshots of the real app running locally (agent mode, Gemini 3.5 Flash-Lite answering);
+none are mock-ups. Every answer links to the exact filing page it came from.
+
+**1. Ask a question** in plain English, or click an example. *Agent* mode runs the LangGraph
+agent; *Plain RAG* runs a single retrieve-then-answer call.
+
+![Ask a question](docs/images/01-ask.png)
+
+**2. Answer with page citations.** The citation chip opens the cited page of the PDF on the
+right, so the number can be checked against the source in one click.
+
+![Answer with citations and page preview](docs/images/02-answer-with-citations.png)
+
+**3. Arithmetic goes through the calculator tool.** The agent extracts operands from the cited
+page (Amazon's FY2017 income statement) and a safe calculator computes 4106 / 177866 × 100 =
+2.31%. The agent trace shows each step: plan, retrieve, calculate, draft, self-check.
+
+![Calculator step in the agent trace](docs/images/03-calculator.png)
+
+**4. Refuses instead of guessing.** Tesla is not among the indexed filings, so the self-check
+rejects the draft, the agent retries once with a broader search, then answers "Not found".
+
+![Not found after a retry](docs/images/04-not-found.png)
+
 ## Deployment
 
-The API image bakes in the embedding and reranker base weights. Free-tier options: the API on
-Hugging Face Spaces (Docker SDK, 16 GB CPU) or Render, with Postgres + pgvector on Neon or
-Supabase (both offer pgvector on free tiers), and the UI on Vercel or Render. Set
-`DATABASE_URL`, `GEMINI_API_KEY` and `NEXT_PUBLIC_API_URL`.
+There is no public live demo: free hosting for Docker apps with enough RAM for the embedding
+and reranker models now requires a paid plan (e.g. Hugging Face PRO for Docker Spaces).
+
+The deploy path is built and tested locally: `deploy/hf-space/` is a **single container** with
+Postgres + pgvector (the 84-filing index restored into the image at build time), the FastAPI
+API, and the Next.js UI exported to static files and served by the API on the same origin.
+`uv run python deploy/push_space.py --space USER/finsight --dump chunks.dump` uploads it to a
+Hugging Face Docker Space; add `GEMINI_API_KEY` (and optionally `LANGFUSE_*`) as Space secrets.
+
+Locally: `docker compose --profile app up --build`, or the Quickstart above.
 
 ## Repository layout
 
