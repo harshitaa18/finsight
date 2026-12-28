@@ -10,8 +10,8 @@ RUN NEXT_OUTPUT=export NEXT_PUBLIC_API_URL="" npm run build
 
 FROM pgvector/pgvector:pg16
 ENV PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 HF_HOME=/opt/hf UV_PYTHON_INSTALL_DIR=/opt/python \
-    FINSIGHT_STATIC_DIR=/app/static PGDATA=/app/pgdata \
-    DATABASE_URL=postgresql://user@localhost:5432/finsight
+    FINSIGHT_STATIC_DIR=/app/static PGDATA=/app/pgdata PGHOST=/tmp \
+    DATABASE_URL=postgresql://user@/finsight?host=/tmp
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 RUN useradd -m -u 1000 user && mkdir -p /app /opt/hf /opt/python && chown -R user /app /opt/hf /opt/python
 WORKDIR /app
@@ -25,7 +25,7 @@ RUN uv run --no-sync python -c "from sentence_transformers import SentenceTransf
 # Index: restore the pg_dump of the chunks table into a cluster baked into the image.
 COPY --chown=user chunks.dump /tmp/chunks.dump
 RUN initdb -U user --auth=trust >/dev/null \
-    && pg_ctl -w -o "-c listen_addresses=localhost" start \
+    && pg_ctl -w -o "-c listen_addresses= -k /tmp" start \
     && createdb finsight && psql -d finsight -c "CREATE EXTENSION vector" \
     && pg_restore -d finsight --no-owner /tmp/chunks.dump \
     && psql -d finsight -tc "select count(*) from chunks" \
