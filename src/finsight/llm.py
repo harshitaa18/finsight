@@ -9,6 +9,7 @@ OpenAI, vLLM/Ollama or any compatible server, just by changing LLM_BASE_URL / LL
 Structured outputs: we pass a Pydantic model as response_format, and the server constrains
 decoding to that JSON schema, so parsing never fails on free-form text.
 """
+import os
 import time
 from dataclasses import dataclass
 
@@ -64,8 +65,10 @@ _anthropic: anthropic.Anthropic | None = None
 def anthropic_client() -> anthropic.Anthropic:
     global _anthropic
     if _anthropic is None:
-        # The SDK retries 429/5xx itself with backoff; reads ANTHROPIC_API_KEY from the environment.
-        _anthropic = anthropic.Anthropic(max_retries=6, timeout=300)
+        # The SDK retries 429/5xx itself with backoff. Key: ANTHROPIC_API_KEY, or FINSIGHT_ANTHROPIC_API_KEY
+        # for hosts that reserve the standard name (e.g. cloud dev sessions that hide it from commands).
+        key = os.getenv("FINSIGHT_ANTHROPIC_API_KEY") or None
+        _anthropic = anthropic.Anthropic(api_key=key, max_retries=6, timeout=300)
     return _anthropic
 
 
