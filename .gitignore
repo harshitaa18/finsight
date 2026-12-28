@@ -8,3 +8,4 @@ evals/results/*.jsonl
 .pytest_cache/
 *.egg-info/
 models/
+docs/private/
