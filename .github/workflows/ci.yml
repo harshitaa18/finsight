@@ -9,8 +9,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --extra dev --frozen
+      - run: ./scripts/download_data.sh --metadata   # question/filing metadata the tests read (no PDFs)
       - run: uv run ruff check src api evals training tests
-      - name: unit tests (no network, no DB, no LLM)
+      - name: unit tests (no DB, no LLM)
         run: uv run pytest -q
   ui:
     runs-on: ubuntu-latest

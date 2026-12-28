@@ -12,15 +12,18 @@ Endpoints
 Observability: Prometheus for service health (latency histograms, error and refusal counts,
 token usage -> cost), Langfuse (if keys are set) for per-request traces of each agent step.
 """
+import os
 import time
 from contextlib import asynccontextmanager
 from functools import lru_cache
+from pathlib import Path
 
 import pymupdf
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
@@ -41,8 +44,6 @@ state: dict = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    import os
-
     conn = db.connect()
     spec = os.getenv("FINSIGHT_RETRIEVER", RETRIEVER_SPEC)
     retriever = Retriever(conn, RetrieverConfig.from_spec(spec))  # builds BM25 index once
@@ -118,3 +119,10 @@ def health():
 @app.get("/metrics")
 def metrics():
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+# Single-container deploy: serve the statically exported UI from the same origin (mounted last so
+# it never shadows an API route). Unset locally, where the UI runs with `npm run dev`.
+_static = os.getenv("FINSIGHT_STATIC_DIR")
+if _static and Path(_static).is_dir():
+    app.mount("/", StaticFiles(directory=_static, html=True), name="ui")
